@@ -1,5 +1,7 @@
 # Agent Benchkit
 
+> **Get the source:** [Download the complete source ZIP](agent-benchkit-source.zip), extract it to a new directory, and run the commands below from the extracted directory. The archive includes the Python package, examples, tests, and CI configuration. Source tree publication is still in progress; local tests were run against the archived source, not GitHub Actions.
+
 **A small, deterministic benchmark for multi-agent artifact handoffs.** Catch premature dependencies, stale evidence, incorrect results and conflicting replay without calling an LLM or sending data to a service.
 
 Agent Benchkit is a protocol benchmark, not an agent framework or a language-model leaderboard. Each task has a role, an explicit dependency set, and a bounded integer operation. A submitted artifact carries the exact hashes of its accepted prerequisites. The evaluator independently calculates the expected output and preserves failures even after a repaired retry. Test your own scheduler by exporting its trace to the documented NDJSON format.
