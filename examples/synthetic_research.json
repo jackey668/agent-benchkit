@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "synthetic-research",
+  "tasks": [
+    {"id": "sample_count", "role": "data-agent", "dependencies": [], "operation": "const", "operand": 12},
+    {"id": "repeats", "role": "planner", "dependencies": [], "operation": "const", "operand": 3},
+    {"id": "valid_runs", "role": "runner", "dependencies": ["sample_count", "repeats"], "operation": "product", "operand": null},
+    {"id": "control_runs", "role": "reviewer", "dependencies": ["sample_count", "repeats"], "operation": "sum", "operand": null},
+    {"id": "delta", "role": "analyst", "dependencies": ["valid_runs", "control_runs"], "operation": "subtract", "operand": null}
+  ]
+}

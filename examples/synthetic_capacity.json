@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "synthetic-capacity",
+  "tasks": [
+    {"id": "queue_a", "role": "collector-a", "dependencies": [], "operation": "const", "operand": 8},
+    {"id": "queue_b", "role": "collector-b", "dependencies": [], "operation": "const", "operand": 15},
+    {"id": "queue_c", "role": "collector-c", "dependencies": [], "operation": "const", "operand": 23},
+    {"id": "budget", "role": "planner", "dependencies": [], "operation": "const", "operand": 35},
+    {"id": "total_queue", "role": "scheduler", "dependencies": ["queue_a", "queue_b", "queue_c"], "operation": "sum", "operand": null},
+    {"id": "largest_queue", "role": "reviewer", "dependencies": ["queue_a", "queue_b", "queue_c"], "operation": "maximum", "operand": null},
+    {"id": "accepted", "role": "scheduler", "dependencies": ["budget", "total_queue"], "operation": "minimum", "operand": null},
+    {"id": "remaining", "role": "reporter", "dependencies": ["total_queue", "accepted"], "operation": "subtract", "operand": null}
+  ]
+}
