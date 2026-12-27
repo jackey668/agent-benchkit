@@ -1,6 +1,6 @@
 # Agent Benchkit
 
-> **Get the source:** [Download the complete source ZIP](agent-benchkit-source.zip), extract it to a new directory, and run the commands below from the extracted directory. The archive includes the Python package, examples, tests, and CI configuration. Source tree publication is still in progress; local tests were run against the archived source, not GitHub Actions.
+> **Get the source:** Clone this repository, or download the [original v0.1 source ZIP](agent-benchkit-source.zip) for an archived snapshot.
 
 **A small, deterministic benchmark for multi-agent artifact handoffs.** Catch premature dependencies, stale evidence, incorrect results and conflicting replay without calling an LLM or sending data to a service.
 
@@ -9,6 +9,11 @@ Agent Benchkit is a protocol benchmark, not an agent framework or a language-mod
 ## Quick start
 
 Requires Python 3.10+; no third-party runtime dependencies.
+
+```sh
+git clone https://github.com/jackey668/agent-benchkit.git
+cd agent-benchkit
+```
 
 ```sh
 python -m agent_benchkit suite examples/synthetic_research.json
