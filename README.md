@@ -77,6 +77,20 @@ Each line is one JSON object with **exactly** these keys:
 
 The example digest is a placeholder; generate a valid fixture using the CLI. Inputs map each dependency task ID to its accepted artifact digest. Compute `artifact_sha256` as SHA-256 of the UTF-8 canonical JSON for `{"task_id": ..., "inputs": ..., "value": ...}` using sorted object keys, no whitespace, no NaN and `ensure_ascii=False`. The library provides `artifact_digest` and `make_event`. Hashes bind values and prerequisite evidence, not actors or permissions. Role strings are descriptive; they are not authenticated identities.
 
+### Replay after a disconnect
+
+If a task runner retains its original ordered trace, grade the committed prefix followed by any newly recorded segments:
+
+```sh
+python -m agent_benchkit grade examples/synthetic_research.json before.ndjson after.ndjson
+```
+
+Each segment must contain complete UTF-8 NDJSON rows. The scorer reads them in the given order as one logical stream, even if the last complete row in a segment has no trailing newline. It does not join partial JSON fragments. An empty prefix is allowed. The existing 4 MiB and 1,024-line limits apply to the total of all segments, not separately to each file.
+
+For example, if the acknowledgment of a committed parent was lost, record its exact retransmission with the original event ID, followed by its child. The scorer counts one replay, does not accept the parent twice, and still checks the child's input digest against the accepted parent. If the original event was rejected, the same ID remains reserved across segments; a corrected attempt needs a new ID and the historical violation remains in the report.
+
+Keep the ordered original rows, including rejected events. A previous score report or a list of accepted receipts is **not** a sufficient recovery checkpoint: two rejected events with different payloads can have identical reports yet require different replay decisions. This command grades supplied segments; it does not provide durable transport, reconstruct missing events, resend messages, authenticate the log, or resume a live Agent.
+
 ### Scores
 
 - `completion`: accepted tasks / total tasks.
@@ -86,7 +100,7 @@ The example digest is a placeholder; generate a valid fixture using the CLI. Inp
 
 The report includes accepted IDs and original receipts plus pending task IDs. The grade exit codes are 0 for a clean pass, 1 for incomplete/violating traces, and 2 for invalid files, case schemas or I/O failures. The fixture and suite commands return 2 for malformed cases; use cases with at least one dependency for the full fault suite.
 
-Input files are capped at 4 MiB and traces at 1,024 lines. Duplicate JSON keys and non-finite JSON numbers are rejected. No trace fields are executed, no subprocess is launched by the evaluator, and no service connection is attempted.
+Case files and aggregate trace input are each capped at 4 MiB; traces are capped at 1,024 physical lines across all segments. Duplicate JSON keys and non-finite JSON numbers are rejected. No trace fields are executed, no subprocess is launched by the evaluator, and no service connection is attempted.
 
 ## What this measures (and does not)
 
@@ -94,7 +108,7 @@ This is an isolated, CPU-only controlled check of artifact dependency and retry 
 
 ## 中文简介
 
-Agent Benchkit 是一个无需 API Key 的本地多 Agent 协作协议评测工具，验证任务依赖、产物一致性、错误结果、重复回执和过期输入。使用可控合成 DAG 与确定性评分，便于比较不同调度器的交接正确性。它不是模型排行榜，也不声称已运行真实 Agent。完整任务与回执格式见上文。
+Agent Benchkit 是一个无需 API Key 的本地多 Agent 协作协议评测工具，验证任务依赖、产物一致性、错误结果、重复回执和过期输入。使用可控合成 DAG 与确定性评分，便于比较不同调度器的交接正确性。断线后可按原顺序传入多段 NDJSON 重新评分，保留已拒绝事件、原始回执和历史错误；评分报告本身不能代替原始日志。它不是模型排行榜，也不声称已运行真实 Agent。完整任务与回执格式见上文。
 
 ## License and attribution
 

@@ -27,23 +27,36 @@ def _load_json(raw):
     return json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant)
 
 
-def _read(path):
+def _read_bytes(path, limit=MAX_FILE_BYTES):
     with Path(path).open("rb") as handle:
-        raw = handle.read(MAX_FILE_BYTES + 1)
-    if len(raw) > MAX_FILE_BYTES:
-        raise ValidationError("input file exceeds 4 MiB")
-    return raw.decode("utf-8")
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValidationError("input exceeds aggregate 4 MiB limit")
+    return raw
+
+
+def _read(path):
+    return _read_bytes(path).decode("utf-8")
 
 
 def _case(path):
     return parse_case(_load_json(_read(path)))
 
 
-def _trace(path):
-    rows = _read(path).splitlines()
-    if len(rows) > MAX_EVENTS:
-        raise ValidationError("trace: event limit exceeded")
-    return [_load_json(row) for row in rows if row.strip()]
+def _trace(paths):
+    # Replay complete, ordered segments, not prior score summaries. The limits
+    # apply across the entire logical stream, including blank physical lines.
+    byte_count = line_count = 0
+    for path in paths:
+        raw = _read_bytes(path, MAX_FILE_BYTES - byte_count)
+        byte_count += len(raw)
+        rows = raw.decode("utf-8").splitlines()
+        line_count += len(rows)
+        if line_count > MAX_EVENTS:
+            raise ValidationError("trace: event limit exceeded")
+        for row in rows:
+            if row.strip():
+                yield _load_json(row)
 
 
 def _print(report):
@@ -58,7 +71,7 @@ def main(argv=None):
     fixture.add_argument("--variant", choices=VARIANTS, default="clean")
     grade = sub.add_parser("grade", help="score a local NDJSON trace")
     grade.add_argument("case")
-    grade.add_argument("trace")
+    grade.add_argument("trace", nargs="+", help="ordered NDJSON segments (prefix first)")
     suite = sub.add_parser("suite", help="run deterministic controlled variants")
     suite.add_argument("case")
     args = parser.parse_args(argv)
