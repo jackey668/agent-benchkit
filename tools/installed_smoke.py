@@ -69,7 +69,26 @@ def main():
             {"event_index": 1, "event_id": first["event_id"], "code": "WRONG_ROLE"},
             {"event_index": 2, "event_id": first["event_id"], "code": "ID_CONFLICT"},
         ]
-        print("PASS: installed wheel suite/grade, ordered replay and MIT metadata")
+        # Exercise the optional recovery API from the installed package, outside checkout.
+        snippet = """from agent_benchkit.core import parse_case, reference_events
+from agent_benchkit.snapshot import Scope, SnapshotGate
+import json, sys
+with open(sys.argv[1], encoding='utf-8') as source:
+    case = parse_case(json.load(source))
+event = reference_events(case)[0]
+scope = Scope('fixture', 'tenant', 'remote', 'context')
+gate = SnapshotGate(case, [], scope, event['task_id'], 'out', event['event_id'])
+snapshot = {'id': 'remote', 'contextId': 'context',
+            'status': {'state': 'TASK_STATE_COMPLETED'},
+            'artifacts': [{'artifactId': 'out', 'parts': [{'data': event}]}]}
+old, current = gate.start(), gate.start()
+assert gate.receive(current, scope, snapshot).released
+assert gate.receive(old, scope, snapshot).code == 'SUPERSEDED'
+assert not gate.receive(current, scope, snapshot).released
+"""
+        subprocess.run([str(python), "-c", snippet, str(case)], check=True,
+                       env=env, cwd=work, timeout=30)
+        print("PASS: installed wheel suite/grade, ordered replay, snapshot gate and MIT metadata")
 
 
 if __name__ == "__main__":
