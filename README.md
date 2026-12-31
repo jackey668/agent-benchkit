@@ -91,6 +91,57 @@ For example, if the acknowledgment of a committed parent was lost, record its ex
 
 Keep the ordered original rows, including rejected events. A previous score report or a list of accepted receipts is **not** a sufficient recovery checkpoint: two rejected events with different payloads can have identical reports yet require different replay decisions. This command grades supplied segments; it does not provide durable transport, reconstruct missing events, resend messages, authenticate the log, or resume a live Agent.
 
+### Synthetic task snapshot recovery (Python API)
+
+The optional `agent_benchkit.snapshot.SnapshotGate` is a model-free example of a
+recovery decision for **one** scoped task and one expected local event receipt.
+It is inspired by [A2A v1.0.1 Get Task](https://a2a-protocol.org/v1.0.1/specification/#313-get-task),
+not a complete A2A schema, client, or compatibility claim. A caller supplies
+trusted fixture scope and the original recorded Benchkit prefix. The adapter
+accepts a deliberately narrow assembled Task shape; it does not accept raw stream
+updates or invent an event ID from a payload.
+
+```python
+import json
+from pathlib import Path
+from agent_benchkit.core import parse_case, reference_events
+from agent_benchkit.snapshot import Scope, SnapshotGate
+
+case = parse_case(json.loads(Path("examples/synthetic_research.json").read_text()))
+event = reference_events(case)[0]  # fixture only, not an actual agent output
+scope = Scope("fixture-server", "tenant-a", "remote-task", "context-a")
+gate = SnapshotGate(case, [], scope, event["task_id"], "output", event["event_id"])
+old, current = gate.start(), gate.start()
+snapshot = {
+    "id": scope.task_id, "contextId": scope.context_id,
+    "status": {"state": "TASK_STATE_COMPLETED"},
+    "artifacts": [{"artifactId": "output", "parts": [{"data": event}]}],
+}
+assert gate.receive(current, scope, snapshot).released
+assert gate.receive(old, scope, snapshot).code == "SUPERSEDED"
+assert not gate.receive(current, scope, snapshot).released
+```
+
+Each new recovery request supersedes earlier local callbacks. A snapshot is a
+replacement of observed output, not an append; an absent expected artifact
+cannot be obtained from earlier partial state. Only COMPLETED with evidence
+that the existing scorer newly accepts releases once in this gate instance.
+A locally committed exact accepted receipt replays without another release.
+Unknown / unavailable task responses, failed, canceled, rejected, input/auth
+required and pending states never release; conflicting evidence never releases.
+The optional status timestamp is not a task revision. The gate is synchronous,
+in-memory, and uses caller-supplied scope and receipt IDs; it does not establish
+server freshness, authentication, durable history, or exactly-once remote
+execution. Start a fresh request after uncertainty. For multiple tasks, preserve
+the actual local event prefix and explicitly coordinate their gates externally.
+
+A2A artifact update payloads do not require a portable per-update ID or offset.
+Two equal append chunks might be retransmission or genuine repeated data;
+neither blind append nor content deduplication establishes history. lastChunk
+is not task completion. The recovery tests show the ambiguity without
+implementing a stream or inferring remote events. The recovered assembled
+snapshot must still pass role, dependency, digest and arithmetic checks.
+
 ### Scores
 
 - `completion`: accepted tasks / total tasks.
@@ -108,7 +159,7 @@ This is an isolated, CPU-only controlled check of artifact dependency and retry 
 
 ## 中文简介
 
-Agent Benchkit 是一个无需 API Key 的本地多 Agent 协作协议评测工具，验证任务依赖、产物一致性、错误结果、重复回执和过期输入。使用可控合成 DAG 与确定性评分，便于比较不同调度器的交接正确性。断线后可按原顺序传入多段 NDJSON 重新评分，保留已拒绝事件、原始回执和历史错误；评分报告本身不能代替原始日志。它不是模型排行榜，也不声称已运行真实 Agent。完整任务与回执格式见上文。
+Agent Benchkit 是一个无需 API Key 的本地多 Agent 协作协议评测工具，验证任务依赖、产物一致性、错误结果、重复回执和过期输入。使用可控合成 DAG 与确定性评分，便于比较不同调度器的交接正确性。断线后可按原顺序传入多段 NDJSON 重新评分，保留已拒绝事件、原始回执和历史错误；评分报告本身不能代替原始日志。新增离线单任务快照恢复门控：验证请求作用域、当前完成状态及原始证据，拒绝旧响应和冲突回执，不推断丢失远端历史。它不是模型排行榜，也不声称已运行真实 Agent。完整任务与回执格式见上文。
 
 ## License and attribution
 
